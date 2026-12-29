@@ -24,10 +24,49 @@ tell_kmsg() {
 	echo "initrd: $1" >/dev/kmsg || true
 }
 
+# Seconds to leave the reason on the screen before restarting, when there is a
+# rescue slot to restart into.
+HALIUM_PANIC_REBOOT_DELAY=10
+
+rescue_slot_is_seeded() {
+	# Whether the slot this phone is not running from holds a boot image.
+	local running other magic
+
+	running=$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^androidboot.slot_suffix=//p')
+	case "${running}" in
+		_a) other="_b" ;;
+		_b) other="_a" ;;
+		*) return 1 ;;
+	esac
+
+	[ -e "/dev/disk/by-partlabel/boot${other}" ] || return 1
+
+	magic=$(dd if="/dev/disk/by-partlabel/boot${other}" bs=8 count=1 2>/dev/null)
+	[ "${magic}" = "ANDROID!" ]
+}
+
 halium_panic() {
 	# Puts panic reason into kmsg and then starts the panic handlers
 	REASON="$1"
 	tell_kmsg "PANIC for reason: $REASON"
+
+	# Without panic= on the kernel command line the panic handler prints the
+	# reason and waits for somebody at a console, which on a phone means
+	# waiting for ever: the screen says nothing and the only way on is the
+	# power button. Where the other slot holds a boot image there is a better
+	# place to be. Restarting spends one of this slot's attempts, and after
+	# the last one the bootloader goes to the other slot on its own, with
+	# nobody having to touch the phone.
+	#
+	# Left alone when the command line already said what to do, so panic=0
+	# still gets a console to debug on, and left alone when the other slot is
+	# empty, because restarting into nothing over and over is worse than
+	# stopping here and saying so.
+	if [ -z "${panic}" ] && rescue_slot_is_seeded; then
+		tell_kmsg "The other slot holds a boot image, restarting instead of waiting"
+		panic="${HALIUM_PANIC_REBOOT_DELAY}"
+	fi
+
 	panic $REASON
 }
 
