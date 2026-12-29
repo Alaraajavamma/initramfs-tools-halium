@@ -45,6 +45,11 @@ rescue_slot_is_seeded() {
 	[ "${magic}" = "ANDROID!" ]
 }
 
+running_from_rescue_slot() {
+	# The spare slot, the one kept holding a system that is known to start.
+	[ "$(tr ' ' '\n' < /proc/cmdline | sed -n 's/^androidboot.slot_suffix=//p')" = "_b" ]
+}
+
 halium_panic() {
 	# Puts panic reason into kmsg and then starts the panic handlers
 	REASON="$1"
@@ -745,6 +750,14 @@ mountroot() {
 		if grep -q "/furios-persist" /proc/mounts; then
 			if [ -f "/furios-persist/bootman/commands" ]; then
 				manage_bootman_partition
+			fi
+
+			# The chosen system is what did not start, so acting on that choice
+			# again would fail the same way and spend an attempt of the only
+			# slot still working.
+			if running_from_rescue_slot; then
+				tell_kmsg "Started from the rescue slot, so the chosen system did not come up"
+				rm -f /furios-persist/bootman/next-boot
 			fi
 
 			# if there is only one partition there is no point in boot manager starting up
