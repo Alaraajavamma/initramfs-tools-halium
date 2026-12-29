@@ -408,10 +408,14 @@ manage_bootman_partition() {
 		[ -z "$cmd" ] && continue
 
 		tell_kmsg "Executing: $cmd from bootman installation commands"
-		eval "$cmd"
 
-		if [ $? -ne 0 ]; then
-			tell_kmsg "Failed to execute: $cmd from bootman installation commands"
+		# Stopping at the first failure keeps an install from ending up neither
+		# finished nor undone, with nothing offering to boot it.
+		if ! eval "$cmd"; then
+			tell_kmsg "Failed to execute: $cmd from bootman installation commands, stopping here"
+			rm -f /furios-persist/bootman/wip-partitions /furios-persist/bootman/commands
+			lvm vgscan
+			return 1
 		fi
 	done < "$commands_file"
 
