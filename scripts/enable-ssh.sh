@@ -92,9 +92,15 @@ elif [ $1 -eq 1 ]; then
 		/sbin/ifconfig usb0 $LOCAL_IP && USB_IFACE=usb0
 	fi
 
-	# Create /etc/udhcpd.conf file.
+	# Create /etc/udhcpd.conf file. One address, because there is one
+	# computer on a USB cable and a range of seventy means nothing on the
+	# phone can say which of them the computer was given: udhcpd picks from
+	# the range by hardware address rather than from the bottom up, so the
+	# phone cannot route out through the computer without being told, and
+	# whoever is holding a phone that will not start is the last person who
+	# should have to find that out.
 	echo "start 192.168.2.20" >/etc/udhcpd.conf
-	echo "end 192.168.2.90" >>/etc/udhcpd.conf
+	echo "end 192.168.2.20" >>/etc/udhcpd.conf
 	echo "lease_file /var/udhcpd.leases" >>/etc/udhcpd.conf
 	echo "interface $USB_IFACE" >>/etc/udhcpd.conf
 	echo "option subnet 255.255.255.0" >>/etc/udhcpd.conf
