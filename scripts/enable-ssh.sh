@@ -74,11 +74,8 @@ dropbear_start() {
 	# Required to store hostkeys
 	mkdir -p /etc/dropbear
 
-	# Allow passwordless authentication
-	sed -i 's|:x:|::|' /etc/passwd
-
 	# Finally start dropbear
-	dropbear -R -B -E
+	dropbear -R -E
 }
 
 if [ -z $1 ]; then
