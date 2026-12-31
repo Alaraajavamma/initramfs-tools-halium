@@ -895,6 +895,22 @@ mountroot() {
 		halium_panic "Couldn't find a system partition."
 	fi
 
+	# Whatever was started to let somebody in over the cable has to go before
+	# the real system comes up. It holds port 22 and it runs a dhcp server,
+	# and neither of those dies at the handover: measured on an FLX1, where
+	# the phone answered port 22 with dropbear while the desktop was up, so
+	# the phone's own sshd never got the port and no key on the phone was
+	# accepted by the thing that had it. From the outside the phone looks
+	# like it has lost its ssh keys.
+	#
+	# Here rather than where it was switched on, because this is the last
+	# place every way out goes through, and a boot that panics instead never
+	# reaches it, which is the one time somebody still needs the cable.
+	if [ -f /tmp/dropbear-enabled ]; then
+		tell_kmsg "Stopping the recovery network before handing the phone over"
+		/scripts/enable-ssh.sh 0
+	fi
+
 	[ "$quiet" != "y" ] && log_begin_msg "Running /scripts/local-bottom"
 	run_scripts /scripts/local-bottom
 	[ "$quiet" != "y" ] && log_end_msg
