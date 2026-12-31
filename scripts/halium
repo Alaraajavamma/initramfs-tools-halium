@@ -55,21 +55,15 @@ halium_panic() {
 	REASON="$1"
 	tell_kmsg "PANIC for reason: $REASON"
 
-	# Without panic= on the kernel command line the panic handler prints the
-	# reason and waits for somebody at a console, which on a phone means
-	# waiting for ever: the screen says nothing and the only way on is the
-	# power button. Where the other slot holds a boot image there is a better
-	# place to be. Restarting spends one of this slot's attempts, and after
-	# the last one the bootloader goes to the other slot on its own, with
-	# nobody having to touch the phone.
-	#
-	# Left alone when the command line already said what to do, so panic=0
-	# still gets a console to debug on, and left alone when the other slot is
-	# empty, because restarting into nothing over and over is worse than
-	# stopping here and saying so.
+	# Without panic= the handler waits at a console nobody is sitting at. A
+	# seeded rescue slot gets the phone back up on its own, so restarting comes
+	# first and the menu is kept for when there is nowhere to go.
 	if [ -z "${panic}" ] && rescue_slot_is_seeded; then
 		tell_kmsg "The other slot holds a boot image, restarting instead of waiting"
 		panic="${HALIUM_PANIC_REBOOT_DELAY}"
+	elif [ -z "${panic}" ] && [ -x /usr/bin/furios-recovery ]; then
+		tell_kmsg "No rescue slot to restart into, offering the recovery menu"
+		run_furios_recovery
 	fi
 
 	panic $REASON
@@ -836,7 +830,9 @@ mountroot() {
 
 	tell_kmsg "mounting system rootfs at /halium-system"
 	if [ -n "$_syspart" ]; then
-		mount -o rw $_syspart /halium-system
+		if ! mount -o rw $_syspart /halium-system; then
+			halium_panic "Could not mount the system partition $_syspart"
+		fi
 
 		[ "${use_lvm}" == "yes" ] && resize_lvm_if_needed "${path}" "${selected_vg}" "${found_root_lv}"
 	elif [ -f "$imagefile" ]; then
