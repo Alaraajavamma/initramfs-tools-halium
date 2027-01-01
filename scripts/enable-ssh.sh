@@ -105,6 +105,13 @@ elif [ $1 -eq 1 ]; then
 	echo "interface $USB_IFACE" >>/etc/udhcpd.conf
 	echo "option subnet 255.255.255.0" >>/etc/udhcpd.conf
 
+	# Ten minutes, not the ten days busybox hands out by default. Measured on
+	# a laptop that had been given an address in here: the address outlived
+	# recovery by so far that the computer was still holding it with the
+	# phone's own network up, on a subnet nothing answered on any more, and
+	# reconnecting the cable got the same dead address straight back.
+	echo "option lease 600" >>/etc/udhcpd.conf
+
 	# Be explicit about busybox so this works in a rootfs too
 	echo "########################## starting dhcpd"
 	udhcpd
