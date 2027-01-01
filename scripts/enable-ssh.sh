@@ -70,9 +70,40 @@ usb_setup() {
     fi
 }
 
+# The host keys are made on tmpfs, so every recovery boot hands out a new
+# identity and the computer at the other end reports the phone as a man in the
+# middle. People learn to click past that warning, which is the one warning
+# worth stopping for. Keeping the directory itself on the persist partition
+# means the key is made once and found again.
+persist_host_keys() {
+	_persist_dev="/dev/disk/by-partlabel/vendor_boot_a"
+	_dt_compatible=$(sed 's/$/\n/' /sys/firmware/devicetree/base/compatible | head -n1)
+
+	# Every phone this is built for, not just the one the partition was first
+	# found on, and the filesystem is what says whether it really is persist.
+	case "${_dt_compatible}" in
+		furilabs,*) ;;
+		*) return 0 ;;
+	esac
+
+	[ -b "${_persist_dev}" ] || return 0
+	[ "$(blkid -o value -s TYPE "${_persist_dev}")" = "ext4" ] || return 0
+
+	if ! grep -q " /furios-persist " /proc/mounts; then
+		mkdir -p /furios-persist
+		mount "${_persist_dev}" /furios-persist || return 0
+	fi
+
+	mkdir -p /furios-persist/dropbear
+	chmod 0700 /furios-persist/dropbear
+	mount -o bind /furios-persist/dropbear /etc/dropbear
+}
+
 dropbear_start() {
 	# Required to store hostkeys
 	mkdir -p /etc/dropbear
+
+	persist_host_keys
 
 	# Finally start dropbear
 	dropbear -R -E
