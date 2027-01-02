@@ -737,8 +737,10 @@ mountroot() {
 		FURIOS_PERSIST="/dev/disk/by-partlabel/vendor_boot_a"
 	fi
 
-	# bootman does not work with encrypted systems
-	if [ "${use_lvm}" == "yes" ] && [ -z "${unlocked_syspart_name}" ] && [ -n "${FURIOS_PERSIST}" ] && [ -e "${FURIOS_PERSIST}" ] && [ -n "${selected_vg}" ]; then
+	# bootman does not work with encrypted systems, apart from the notice a
+	# phone that fell back to the rescue slot is owed: persist and the images it
+	# repairs from are outside the encryption.
+	if [ "${use_lvm}" == "yes" ] && { [ -z "${unlocked_syspart_name}" ] || running_from_rescue_slot; } && [ -n "${FURIOS_PERSIST}" ] && [ -e "${FURIOS_PERSIST}" ] && [ -n "${selected_vg}" ]; then
 		mkdir -p /furios-persist
 
 		# if this doesn't mount we will catch it in the next branch so not the cleanest, but gets the job done
